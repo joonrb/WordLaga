@@ -10,6 +10,8 @@ Educational game for kids to help learn spelling words. Aim a spaceship and hit 
 
 Each completed stage earns one point. A run ends when you lose all three health points on a stage or end the run. Each mode saves its own best score locally.
 
+Use **Music** and **Effects** on the menu or pause screen to control them separately. Spoken words and definitions use the system voice, and music gets quieter while the voice speaks.
+
 ## Development progression
 
 | Milestone | Changes |
@@ -21,6 +23,7 @@ Each completed stage earns one point. A run ends when you lose all three health 
 | WordNet expansion | Added 60 reviewed Open English WordNet entries for a total of 100 offline words. Added an importer for future batches. |
 | Learning and Challenger modes | Kept spelling hints and the original enemy behavior in Learning Mode. Challenger Mode adds faster volleys, randomized formations, warned lane swaps, armored enemies, and staggered rows for eight-letter words. |
 | First-run practice | Added a one-time CAT stage with no enemy fire, a skip button, and no impact on scores. |
+| Music and sound effects | Added an original looping soundtrack, distinct cues for enemy volleys, swap warnings, and player damage, and separate saved audio controls. Music ducks during speech. |
 
 The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
 
@@ -30,8 +33,8 @@ The current playtest focuses on Challenger difficulty. Vocabulary expansion will
   - [ ] Playtest on a real phone and tune touch controls, swap warnings, damage feedback, and difficulty
 - [x] Add a short, one-time first-run practice stage
 - [ ] Increase the word pool
-- [ ] Add background music and sound effects for enemy fire, enemy position swaps, and player damage
-  - [ ] Add separate music and effects controls, and lower music during spoken definitions
+- [x] Add background music and sound effects for enemy fire, enemy position swaps, and player damage
+  - [x] Add separate music and effects controls, and lower music during spoken definitions
 - [ ] Ship for iPhone and/or Android
 
 See [WordNet attribution](WORDNET-ATTRIBUTION.txt) for dictionary sources and licensing.

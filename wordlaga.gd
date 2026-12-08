@@ -26,6 +26,9 @@ const ALPHABET := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const SAVE_PATH := "user://settings.cfg"
 const SWAP_WARNING := 0.72
 const SWAP_DURATION := 0.60
+const MUSIC_TRACK := preload("res://audio/orbit_loop.wav")
+const MUSIC_LEVEL := -15.0
+const DUCKED_MUSIC_LEVEL := -32.0
 
 enum Screen { HOME, PLAY, PAUSED, WON, RUN_OVER }
 enum Mode { LEARNING, CHALLENGER }
@@ -64,14 +67,23 @@ var targets: Array[Dictionary] = []
 var shots: Array[Vector2] = []
 var enemy_shots: Array[Dictionary] = []
 var sparks: Array[Dictionary] = []
-var sound_on := true
+var music_on := true
+var effects_on := true
+var audio_in_background := false
+var speech_grace := 0.0
+var music: AudioStreamPlayer
 var feedback: AudioStreamPlayer
+var enemy_fire_player: AudioStreamPlayer
+var swap_player: AudioStreamPlayer
 var correct_tone: AudioStreamWAV
 var gentle_tone: AudioStreamWAV
 var finish_tone: AudioStreamWAV
 var damage_tone: AudioStreamWAV
+var enemy_fire_tone: AudioStreamWAV
+var swap_tone: AudioStreamWAV
 var ui := CanvasLayer.new()
-var sound_button: Button
+var music_button: Button
+var effects_button: Button
 var font := ThemeDB.fallback_font
 
 
@@ -83,17 +95,28 @@ func _ready() -> void:
 		stars.append(Vector2(random.randf_range(0, WIDTH), random.randf_range(0, HEIGHT)))
 	var config := ConfigFile.new()
 	if config.load(SAVE_PATH) == OK:
-		sound_on = config.get_value("player", "sound", true)
+		var legacy_sound: bool = config.get_value("player", "sound", true)
+		music_on = config.get_value("player", "music", legacy_sound)
+		effects_on = config.get_value("player", "effects", legacy_sound)
 		practice_shown = config.get_value("player", "practice_shown", false)
 		best_scores[Mode.LEARNING] = maxi(0, config.get_value("player", "high_score", 0))
 		best_scores[Mode.CHALLENGER] = maxi(0, config.get_value("player", "challenger_high_score", 0))
 	add_child(ui)
-	feedback = AudioStreamPlayer.new()
-	add_child(feedback)
+	music = add_audio_player(MUSIC_LEVEL)
+	var loop := MUSIC_TRACK.duplicate() as AudioStreamWAV
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
+	music.stream = loop
+	update_music_playback()
+	feedback = add_audio_player(-5.0)
+	enemy_fire_player = add_audio_player(-13.0)
+	swap_player = add_audio_player(-10.0)
 	correct_tone = make_tone([523.25, 659.25], 0.075)
 	gentle_tone = make_tone([329.63], 0.12)
 	finish_tone = make_tone([523.25, 659.25, 783.99, 1046.50], 0.105)
-	damage_tone = make_tone([311.13, 233.08], 0.12)
+	damage_tone = make_sweep(175.0, 73.0, 0.20, 0.38)
+	enemy_fire_tone = make_sweep(850.0, 325.0, 0.11, 0.20)
+	swap_tone = make_sweep(430.0, 960.0, 0.28, 0.14)
 	if practice_shown:
 		show_screen(Screen.HOME)
 	else:
@@ -105,7 +128,8 @@ func _ready() -> void:
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
-	config.set_value("player", "sound", sound_on)
+	config.set_value("player", "music", music_on)
+	config.set_value("player", "effects", effects_on)
 	config.set_value("player", "practice_shown", practice_shown)
 	config.set_value("player", "high_score", best_scores[Mode.LEARNING])
 	config.set_value("player", "challenger_high_score", best_scores[Mode.CHALLENGER])
@@ -248,23 +272,32 @@ func show_screen(value: Screen) -> void:
 		Screen.RUN_OVER:
 			add_button("New run", Rect2(100, 446, 280, 62), start_run.bind(mode), true)
 			add_button("Home", Rect2(100, 526, 280, 55), func(): show_screen(Screen.HOME))
-	sound_button = null
+	music_button = null
+	effects_button = null
 	if screen != Screen.PLAY:
-		sound_button = add_button(sound_label(), Rect2(324, 28, 128, 46), toggle_sound)
+		music_button = add_button(audio_label("Music", music_on), Rect2(203, 28, 115, 46), toggle_music)
+		effects_button = add_button(audio_label("Effects", effects_on), Rect2(327, 28, 125, 46), toggle_effects)
 	queue_redraw()
 
 
-func sound_label() -> String:
-	return "Sound on" if sound_on else "Sound off"
+func audio_label(category: String, enabled: bool) -> String:
+	return "%s %s" % [category, "on" if enabled else "off"]
 
 
-func toggle_sound() -> void:
-	sound_on = not sound_on
-	if not sound_on:
-		if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-			DisplayServer.tts_stop()
+func toggle_music() -> void:
+	music_on = not music_on
+	update_music_playback()
+	music_button.text = audio_label("Music", music_on)
+	save_settings()
+
+
+func toggle_effects() -> void:
+	effects_on = not effects_on
+	if not effects_on:
 		feedback.stop()
-	sound_button.text = sound_label()
+		enemy_fire_player.stop()
+		swap_player.stop()
+	effects_button.text = audio_label("Effects", effects_on)
 	save_settings()
 
 
@@ -272,10 +305,8 @@ func add_hear_button(rect: Rect2, include_definition := false) -> void:
 	var button := add_button("Hear meaning" if include_definition else "Hear word", rect,
 		speak_definition if include_definition else speak_word)
 	var available := not english_voices().is_empty()
-	button.disabled = not sound_on or not available
-	if not sound_on:
-		button.text = "Muted"
-	elif not available:
+	button.disabled = not available
+	if not available:
 		button.text = "No voice"
 
 
@@ -336,17 +367,44 @@ func speak_definition() -> void:
 
 
 func speak(text: String) -> void:
-	if not sound_on:
-		return
 	var voices := english_voices()
 	if not voices.is_empty():
+		speech_grace = 0.5
+		music.volume_db = DUCKED_MUSIC_LEVEL
 		DisplayServer.tts_speak(text, voices[0], 85, 1.0, 0.9, 0, true)
 
 
+func add_audio_player(level: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.volume_db = level
+	add_child(player)
+	return player
+
+
+func update_music_playback() -> void:
+	if not music:
+		return
+	var audible := music_on and not audio_in_background
+	if audible and not music.playing:
+		music.play()
+	music.stream_paused = not audible
+
+
+func update_music_duck(delta: float) -> void:
+	speech_grace = maxf(speech_grace - delta, 0.0)
+	var speaking := DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) and DisplayServer.tts_is_speaking()
+	var level := DUCKED_MUSIC_LEVEL if speaking or speech_grace > 0 else MUSIC_LEVEL
+	music.volume_db = move_toward(music.volume_db, level, 42.0 * delta)
+
+
 func play_feedback(tone: AudioStreamWAV) -> void:
-	if sound_on:
-		feedback.stream = tone
-		feedback.play()
+	play_effect(feedback, tone)
+
+
+func play_effect(player: AudioStreamPlayer, tone: AudioStreamWAV) -> void:
+	if effects_on:
+		player.stream = tone
+		player.play()
 
 
 func make_tone(notes: Array, duration: float) -> AudioStreamWAV:
@@ -362,6 +420,24 @@ func make_tone(notes: Array, duration: float) -> AudioStreamWAV:
 			var envelope := minf(seconds / 0.012, 1.0) * (1.0 - seconds / duration)
 			var sample := int(sin(TAU * notes[note] * seconds) * envelope * 5800.0)
 			samples.encode_s16((note * count + index) * 2, sample)
+	stream.data = samples
+	return stream
+
+
+func make_sweep(start_hz: float, end_hz: float, duration: float, harmonic: float) -> AudioStreamWAV:
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = 22050
+	var count := roundi(duration * stream.mix_rate)
+	var samples := PackedByteArray()
+	samples.resize(count * 2)
+	var phase := 0.0
+	for index in range(count):
+		var progress := float(index) / (count - 1)
+		phase += TAU * lerpf(start_hz, end_hz, progress) / stream.mix_rate
+		var envelope := minf(progress / 0.08, 1.0) * pow(1.0 - progress, 1.6)
+		var wave := sin(phase) + harmonic * sin(phase * 2.0)
+		samples.encode_s16(index * 2, roundi(wave * envelope * 7300.0))
 	stream.data = samples
 	return stream
 
@@ -410,12 +486,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		audio_in_background = true
+		update_music_playback()
 		if screen == Screen.PLAY:
 			show_screen(Screen.PAUSED)
+	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		audio_in_background = false
+		update_music_playback()
 
 
 func _process(delta: float) -> void:
 	time += delta
+	update_music_duck(delta)
 	if screen == Screen.PLAY:
 		advance_round(delta)
 	if screen != Screen.PAUSED:
@@ -480,6 +562,7 @@ func advance_swap() -> void:
 		return
 	swap_pair = possible.pick_random()
 	swap_starts_at = round_time + SWAP_WARNING
+	play_effect(swap_player, swap_tone)
 
 
 func difficulty() -> float:
@@ -581,6 +664,7 @@ func advance_enemy_shots(delta: float, shields: Array[Rect2]) -> void:
 		else:
 			var speed := (lerpf(295.0, 460.0, difficulty()) if mode == Mode.CHALLENGER
 				else lerpf(205.0, 335.0, difficulty()))
+			var shot_count := enemy_shots.size()
 			for slot in range(enemy_shooters.size()):
 				var shooter := enemy_shooters[slot]
 				if targets[shooter].ready > round_time:
@@ -590,6 +674,8 @@ func advance_enemy_shots(delta: float, shields: Array[Rect2]) -> void:
 				if slot > 0:
 					direction = direction.rotated(0.18 if slot == 1 else -0.18)
 				enemy_shots.append({"pos": origin, "velocity": direction * speed})
+			if enemy_shots.size() > shot_count:
+				play_effect(enemy_fire_player, enemy_fire_tone)
 			enemy_shooters.clear()
 			enemy_shot_clock = (lerpf(0.77, 0.19, difficulty()) if mode == Mode.CHALLENGER
 				else lerpf(1.45, 0.66, difficulty()))
