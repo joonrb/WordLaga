@@ -1,2 +1,26 @@
 # WordLaga
-Educational game for kids to help learn spelling words
+
+Educational game for kids to help learn spelling words. Aim a spaceship and hit the letters of each word in order. Clear a stage to see the definition and hear it read aloud when an English system voice is available.
+
+## Play locally
+
+1. In Godot 4.7, import `project.godot` and select **Run Project**.
+2. Choose **Learning Mode** or **Challenger Mode**.
+3. Drag to aim and tap **Fire**. On desktop, you can also steer with the arrow keys and fire with the space bar.
+
+Each completed stage earns one point. A run ends when you lose all three health points on a stage or end the run. Each mode saves its own best score locally.
+
+## Development progression
+
+| Milestone | Changes |
+| --- | --- |
+| First playable build | Added ordered letter hits, touch steering, spoken words, and feedback for incorrect hits. Fixed a crash when a correct hit cleared multiple shots. |
+| Arcade controls | Added manual firing, smaller letter targets in a single row, enemy return fire, and a three-point health bar. |
+| Stage progression | Expanded from 20 to 40 words of 3–8 letters. Added randomized words and targets, faster enemies, and moving shields in longer stages. |
+| Endless runs and definitions | Replaced the fixed campaign with fresh, score-based runs. Added plain-language definitions and a **Hear meaning** button after each stage. |
+| WordNet expansion | Added 60 reviewed Open English WordNet entries for a total of 100 offline words. Added an importer for future batches. |
+| Learning and Challenger modes | Kept spelling hints and the original enemy behavior in Learning Mode. Challenger Mode adds faster volleys, randomized formations, warned lane swaps, armored enemies, and staggered rows for eight-letter words. |
+
+The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
+
+See [WordNet attribution](WORDNET-ATTRIBUTION.txt) for dictionary sources and licensing.
