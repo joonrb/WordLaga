@@ -258,11 +258,11 @@ func show_screen(value: Screen) -> void:
 			fire_button.focus_mode = Control.FOCUS_NONE
 		Screen.PAUSED:
 			add_button("Resume", Rect2(100, 384, 280, 62), func(): show_screen(Screen.PLAY), true)
-			add_button("Skip practice" if is_practice else "End run", Rect2(100, 463, 280, 55),
+			add_button("Skip tutorial" if is_practice else "End run", Rect2(100, 463, 280, 55),
 				finish_practice if is_practice else end_run)
 		Screen.WON:
 			if is_practice:
-				add_button("Choose a mode", Rect2(100, 549, 280, 62), finish_practice, true)
+				add_button("Start", Rect2(100, 549, 280, 62), finish_practice, true)
 				add_hear_button(Rect2(152, 627, 176, 49), true)
 			else:
 				add_button("Next stage", Rect2(100, 549, 280, 62), begin_round, true)
@@ -804,7 +804,7 @@ func draw_home() -> void:
 
 func draw_round() -> void:
 	if is_practice:
-		center_text("Practice", Vector2(240, 57), 24, MINT)
+		center_text("Tutorial", Vector2(240, 57), 24, MINT)
 		center_text("Drag to move. Tap Fire to shoot.", Vector2(240, 560), 21, WHITE)
 	else:
 		center_text("STAGE %d" % (score + 1), Vector2(91, 43), 16, MINT)
@@ -868,7 +868,7 @@ func draw_run_over() -> void:
 func draw_win() -> void:
 	if not is_practice:
 		draw_scores(112)
-	center_text("Practice complete!" if is_practice else "Well done!", Vector2(240, 190),
+	center_text("Tutorial complete!" if is_practice else "Well done!", Vector2(240, 190),
 		43 if is_practice else 48, WHITE)
 	center_text("You spelled", Vector2(240, 244), 25, MUTED)
 	draw_style_box(box(PANEL, EDGE, 28), Rect2(54, 274, 372, 240))
