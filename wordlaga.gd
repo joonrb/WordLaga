@@ -73,12 +73,14 @@ var audio_in_background := false
 var speech_grace := 0.0
 var music: AudioStreamPlayer
 var feedback: AudioStreamPlayer
+var player_fire_player: AudioStreamPlayer
 var enemy_fire_player: AudioStreamPlayer
 var swap_player: AudioStreamPlayer
 var correct_tone: AudioStreamWAV
 var gentle_tone: AudioStreamWAV
 var finish_tone: AudioStreamWAV
 var damage_tone: AudioStreamWAV
+var player_fire_tone: AudioStreamWAV
 var enemy_fire_tone: AudioStreamWAV
 var swap_tone: AudioStreamWAV
 var ui := CanvasLayer.new()
@@ -109,12 +111,14 @@ func _ready() -> void:
 	music.stream = loop
 	update_music_playback()
 	feedback = add_audio_player(-5.0)
+	player_fire_player = add_audio_player(-10.0)
 	enemy_fire_player = add_audio_player(-13.0)
 	swap_player = add_audio_player(-10.0)
 	correct_tone = make_tone([523.25, 659.25], 0.075)
 	gentle_tone = make_tone([329.63], 0.12)
 	finish_tone = make_tone([523.25, 659.25, 783.99, 1046.50], 0.105)
 	damage_tone = make_sweep(175.0, 73.0, 0.20, 0.38)
+	player_fire_tone = make_sweep(660.0, 1240.0, 0.075, 0.18)
 	enemy_fire_tone = make_sweep(850.0, 325.0, 0.11, 0.20)
 	swap_tone = make_sweep(430.0, 960.0, 0.28, 0.14)
 	if practice_shown:
@@ -122,8 +126,7 @@ func _ready() -> void:
 	else:
 		practice_shown = true
 		save_settings()
-		is_practice = true
-		begin_round()
+		start_tutorial()
 
 
 func save_settings() -> void:
@@ -225,6 +228,12 @@ func setup_targets() -> void:
 			targets[armored[index]].armor = 2 if score >= 20 and index == 0 else 1
 
 
+func start_tutorial() -> void:
+	mode = Mode.LEARNING
+	is_practice = true
+	begin_round()
+
+
 func finish_practice() -> void:
 	is_practice = false
 	sparks.clear()
@@ -247,6 +256,7 @@ func show_screen(value: Screen) -> void:
 		Screen.HOME:
 			add_button("Learning Mode", Rect2(76, 529, 328, 55), start_run.bind(Mode.LEARNING), true)
 			add_button("Challenger Mode", Rect2(76, 630, 328, 55), start_run.bind(Mode.CHALLENGER))
+			add_button("Replay tutorial", Rect2(142, 734, 196, 48), start_tutorial)
 		Screen.PLAY:
 			add_hear_button(Rect2(28, 189, 128, 42))
 			if is_practice:
@@ -295,6 +305,7 @@ func toggle_effects() -> void:
 	effects_on = not effects_on
 	if not effects_on:
 		feedback.stop()
+		player_fire_player.stop()
 		enemy_fire_player.stop()
 		swap_player.stop()
 	effects_button.text = audio_label("Effects", effects_on)
@@ -598,6 +609,7 @@ func fire() -> void:
 	if screen == Screen.PLAY and shot_clock <= 0:
 		shots.append(Vector2(ship_x, SHIP_Y - 31))
 		shot_clock = 0.16
+		play_effect(player_fire_player, player_fire_tone)
 
 
 func advance_round(delta: float) -> void:
@@ -799,7 +811,6 @@ func draw_home() -> void:
 		Vector2(240, 608), 17, MUTED)
 	center_text("No spelling hints  ·  Best %d" % best_scores[Mode.CHALLENGER],
 		Vector2(240, 710), 17, MUTED)
-	center_text("Drag to aim. Tap Fire to shoot.", Vector2(240, 763), 19, MUTED)
 
 
 func draw_round() -> void:

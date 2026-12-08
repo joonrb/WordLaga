@@ -8,6 +8,8 @@ Educational game for kids to help learn spelling words. Aim a spaceship and hit 
 2. On first launch, spell **CAT** in the tutorial and select **Start**, or select **Skip**. Then choose **Learning Mode** or **Challenger Mode**.
 3. Drag to aim and tap **Fire**. On desktop, you can also steer with the arrow keys and fire with the space bar.
 
+Use **Replay tutorial** on the main menu to practice again. The tutorial still opens automatically only once.
+
 Each completed stage earns one point. A run ends when you lose all three health points on a stage or end the run. Each mode saves its own best score locally.
 
 Use **Music** and **Effects** on the menu or pause screen to control them separately. Spoken words and definitions use the system voice, and music gets quieter while the voice speaks.
@@ -25,6 +27,7 @@ Use **Music** and **Effects** on the menu or pause screen to control them separa
 | First-run practice | Added a one-time CAT stage with no enemy fire, a skip button, and no impact on scores. |
 | Music and sound effects | Added an original looping soundtrack, distinct cues for enemy volleys, swap warnings, and player damage, and separate saved audio controls. Music ducks during speech. |
 | Tutorial and music polish | Labeled first-run practice as a tutorial, simplified its completion button to **Start**, and replaced the soundtrack with a faster 90s-inspired sci-fi arcade loop. |
+| Tutorial replay and player fire | Added a tutorial replay button to the main menu and a distinct sound for player shots. |
 
 The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
 
