@@ -32,6 +32,8 @@ enum Mode { LEARNING, CHALLENGER }
 
 var screen := Screen.HOME
 var mode := Mode.LEARNING
+var practice_shown := false
+var is_practice := false
 var score := 0
 var best_scores := [0, 0]
 var high_score: int:
@@ -82,6 +84,7 @@ func _ready() -> void:
 	var config := ConfigFile.new()
 	if config.load(SAVE_PATH) == OK:
 		sound_on = config.get_value("player", "sound", true)
+		practice_shown = config.get_value("player", "practice_shown", false)
 		best_scores[Mode.LEARNING] = maxi(0, config.get_value("player", "high_score", 0))
 		best_scores[Mode.CHALLENGER] = maxi(0, config.get_value("player", "challenger_high_score", 0))
 	add_child(ui)
@@ -91,12 +94,19 @@ func _ready() -> void:
 	gentle_tone = make_tone([329.63], 0.12)
 	finish_tone = make_tone([523.25, 659.25, 783.99, 1046.50], 0.105)
 	damage_tone = make_tone([311.13, 233.08], 0.12)
-	show_screen(Screen.HOME)
+	if practice_shown:
+		show_screen(Screen.HOME)
+	else:
+		practice_shown = true
+		save_settings()
+		is_practice = true
+		begin_round()
 
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("player", "sound", sound_on)
+	config.set_value("player", "practice_shown", practice_shown)
 	config.set_value("player", "high_score", best_scores[Mode.LEARNING])
 	config.set_value("player", "challenger_high_score", best_scores[Mode.CHALLENGER])
 	config.save(SAVE_PATH)
@@ -120,6 +130,7 @@ func current_definition() -> String:
 
 
 func start_run(new_mode: Mode) -> void:
+	is_practice = false
 	mode = new_mode
 	score = 0
 	stage_word = ""
@@ -128,16 +139,7 @@ func start_run(new_mode: Mode) -> void:
 
 
 func begin_round() -> void:
-	var length := word_length_for_stage()
-	if remaining_words.is_empty() or stage_word.length() != length:
-		remaining_words = word_definitions.keys().filter(
-			func(word: String) -> bool: return word.length() == length)
-		remaining_words.shuffle()
-		if remaining_words.size() > 1 and remaining_words.back() == stage_word:
-			var swap: String = remaining_words[0]
-			remaining_words[0] = stage_word
-			remaining_words[-1] = swap
-	stage_word = remaining_words.pop_back()
+	stage_word = "CAT" if is_practice else draw_next_word()
 	letter_index = 0
 	round_time = 0.0
 	shot_clock = 0.0
@@ -156,7 +158,30 @@ func begin_round() -> void:
 	shots.clear()
 	enemy_shots.clear()
 	sparks.clear()
+	setup_targets()
+	show_screen(Screen.PLAY)
+	speak_word()
+
+
+func draw_next_word() -> String:
+	var length := word_length_for_stage()
+	if remaining_words.is_empty() or stage_word.length() != length:
+		remaining_words = word_definitions.keys().filter(
+			func(word: String) -> bool: return word.length() == length)
+		remaining_words.shuffle()
+		if remaining_words.size() > 1 and remaining_words.back() == stage_word:
+			var swap: String = remaining_words[0]
+			remaining_words[0] = stage_word
+			remaining_words[-1] = swap
+	return remaining_words.pop_back()
+
+
+func setup_targets() -> void:
 	targets.clear()
+	if is_practice:
+		for index in range(current_word().length()):
+			targets.append({"letter": current_word()[index], "ready": 0.0, "lane": index, "armor": 0})
+		return
 	var letters := [current_word()[0]]
 	var distractors := ALPHABET
 	for letter in current_word():
@@ -174,8 +199,12 @@ func begin_round() -> void:
 		var count := 1 if score < 10 else (2 if score < 26 else 3)
 		for index in range(count):
 			targets[armored[index]].armor = 2 if score >= 20 and index == 0 else 1
-	show_screen(Screen.PLAY)
-	speak_word()
+
+
+func finish_practice() -> void:
+	is_practice = false
+	sparks.clear()
+	show_screen(Screen.HOME)
 
 
 func end_run() -> void:
@@ -196,17 +225,25 @@ func show_screen(value: Screen) -> void:
 			add_button("Challenger Mode", Rect2(76, 630, 328, 55), start_run.bind(Mode.CHALLENGER))
 		Screen.PLAY:
 			add_hear_button(Rect2(28, 189, 128, 42))
-			add_button("Pause", Rect2(350, 28, 102, 46), func(): show_screen(Screen.PAUSED))
+			if is_practice:
+				add_button("Skip", Rect2(350, 28, 102, 46), finish_practice)
+			else:
+				add_button("Pause", Rect2(350, 28, 102, 46), func(): show_screen(Screen.PAUSED))
 			var fire_button := add_button("Fire", FIRE_BUTTON_RECT, fire, true)
 			fire_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 			fire_button.focus_mode = Control.FOCUS_NONE
 		Screen.PAUSED:
 			add_button("Resume", Rect2(100, 384, 280, 62), func(): show_screen(Screen.PLAY), true)
-			add_button("End run", Rect2(100, 463, 280, 55), end_run)
+			add_button("Skip practice" if is_practice else "End run", Rect2(100, 463, 280, 55),
+				finish_practice if is_practice else end_run)
 		Screen.WON:
-			add_button("Next stage", Rect2(100, 549, 280, 62), begin_round, true)
-			add_hear_button(Rect2(100, 627, 160, 49), true)
-			add_button("End run", Rect2(272, 627, 108, 49), end_run)
+			if is_practice:
+				add_button("Choose a mode", Rect2(100, 549, 280, 62), finish_practice, true)
+				add_hear_button(Rect2(152, 627, 176, 49), true)
+			else:
+				add_button("Next stage", Rect2(100, 549, 280, 62), begin_round, true)
+				add_hear_button(Rect2(100, 627, 160, 49), true)
+				add_button("End run", Rect2(272, 627, 108, 49), end_run)
 			add_definition_label()
 		Screen.RUN_OVER:
 			add_button("New run", Rect2(100, 446, 280, 62), start_run.bind(mode), true)
@@ -407,6 +444,8 @@ func target_position(index: int) -> Vector2:
 
 
 func lane_position(lane: int) -> Vector2:
+	if is_practice:
+		return Vector2(116.0 + 124.0 * lane, 335.0)
 	if mode == Mode.LEARNING:
 		var drift := sin(round_time * lerpf(1.35, 2.9, difficulty())) * 24.0
 		return Vector2(67.5 + 69.0 * lane + drift, 335.0)
@@ -492,7 +531,7 @@ func advance_round(delta: float) -> void:
 	damage_flash = maxf(damage_flash - delta, 0.0)
 	var shields := shield_positions()
 	advance_player_shots(delta, shields)
-	if screen == Screen.PLAY:
+	if screen == Screen.PLAY and not is_practice:
 		advance_enemy_shots(delta, shields)
 
 
@@ -589,7 +628,8 @@ func hit_target(index: int) -> bool:
 		return false
 	var correct: bool = target.letter == word[letter_index]
 	if not correct:
-		target.ready = round_time + 2.0
+		if not is_practice:
+			target.ready = round_time + 2.0
 		cue_time = 1.3
 		play_feedback(gentle_tone)
 		burst(target_position(index), LILAC, 8)
@@ -598,13 +638,18 @@ func hit_target(index: int) -> bool:
 	letter_index += 1
 	cue_time = 0.0
 	if letter_index == word.length():
-		score += 1
-		if score > high_score:
-			best_scores[mode] = score
-			save_settings()
+		if not is_practice:
+			score += 1
+			if score > high_score:
+				best_scores[mode] = score
+				save_settings()
 		play_feedback(finish_tone)
 		speak_word()
 		show_screen(Screen.WON)
+		return true
+	if is_practice:
+		target.ready = INF
+		play_feedback(correct_tone)
 		return true
 	# Reuse a visible match, or put the new letter in another lane.
 	var required := word[letter_index]
@@ -672,9 +717,13 @@ func draw_home() -> void:
 
 
 func draw_round() -> void:
-	center_text("STAGE %d" % (score + 1), Vector2(91, 43), 16, MINT)
-	center_text("Score %d   Best %d" % [score, high_score], Vector2(91, 64), 14, WHITE)
-	draw_health()
+	if is_practice:
+		center_text("Practice", Vector2(240, 57), 24, MINT)
+		center_text("Drag to move. Tap Fire to shoot.", Vector2(240, 560), 21, WHITE)
+	else:
+		center_text("STAGE %d" % (score + 1), Vector2(91, 43), 16, MINT)
+		center_text("Score %d   Best %d" % [score, high_score], Vector2(91, 64), 14, WHITE)
+		draw_health()
 	draw_style_box(box(PANEL, EDGE, 22), Rect2(25, 87, 430, 92))
 	draw_slots(240, 133, 54, 391.0, false)
 	if mode == Mode.LEARNING:
@@ -731,8 +780,10 @@ func draw_run_over() -> void:
 
 
 func draw_win() -> void:
-	draw_scores(112)
-	center_text("Well done!", Vector2(240, 190), 48, WHITE)
+	if not is_practice:
+		draw_scores(112)
+	center_text("Practice complete!" if is_practice else "Well done!", Vector2(240, 190),
+		43 if is_practice else 48, WHITE)
 	center_text("You spelled", Vector2(240, 244), 25, MUTED)
 	draw_style_box(box(PANEL, EDGE, 28), Rect2(54, 274, 372, 240))
 	draw_slots(240, 318, 52, 342.0, true)

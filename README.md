@@ -5,7 +5,7 @@ Educational game for kids to help learn spelling words. Aim a spaceship and hit 
 ## Play locally
 
 1. In Godot 4.7, import `project.godot` and select **Run Project**.
-2. Choose **Learning Mode** or **Challenger Mode**.
+2. On first launch, practice spelling **CAT**, or select **Skip**. Then choose **Learning Mode** or **Challenger Mode**.
 3. Drag to aim and tap **Fire**. On desktop, you can also steer with the arrow keys and fire with the space bar.
 
 Each completed stage earns one point. A run ends when you lose all three health points on a stage or end the run. Each mode saves its own best score locally.
@@ -20,14 +20,18 @@ Each completed stage earns one point. A run ends when you lose all three health 
 | Endless runs and definitions | Replaced the fixed campaign with fresh, score-based runs. Added plain-language definitions and a **Hear meaning** button after each stage. |
 | WordNet expansion | Added 60 reviewed Open English WordNet entries for a total of 100 offline words. Added an importer for future batches. |
 | Learning and Challenger modes | Kept spelling hints and the original enemy behavior in Learning Mode. Challenger Mode adds faster volleys, randomized formations, warned lane swaps, armored enemies, and staggered rows for eight-letter words. |
+| First-run practice | Added a one-time CAT stage with no enemy fire, a skip button, and no impact on scores. |
 
 The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
 
 ## Task list
 
 - [ ] Complete debugging
+  - [ ] Playtest on a real phone and tune touch controls, swap warnings, damage feedback, and difficulty
+- [x] Add a short, one-time first-run practice stage
 - [ ] Increase the word pool
 - [ ] Add background music and sound effects for enemy fire, enemy position swaps, and player damage
+  - [ ] Add separate music and effects controls, and lower music during spoken definitions
 - [ ] Ship for iPhone and/or Android
 
 See [WordNet attribution](WORDNET-ATTRIBUTION.txt) for dictionary sources and licensing.
