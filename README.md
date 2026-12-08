@@ -23,4 +23,10 @@ Each completed stage earns one point. A run ends when you lose all three health 
 
 The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
 
+## Task list
+
+- [ ] Complete debugging
+- [ ] Increase the word pool
+- [ ] Ship for iPhone and/or Android
+
 See [WordNet attribution](WORDNET-ATTRIBUTION.txt) for dictionary sources and licensing.
