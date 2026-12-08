@@ -27,6 +27,7 @@ The current playtest focuses on Challenger difficulty. Vocabulary expansion will
 
 - [ ] Complete debugging
 - [ ] Increase the word pool
+- [ ] Add background music and sound effects for enemy fire, enemy position swaps, and player damage
 - [ ] Ship for iPhone and/or Android
 
 See [WordNet attribution](WORDNET-ATTRIBUTION.txt) for dictionary sources and licensing.
