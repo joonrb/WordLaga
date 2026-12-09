@@ -1,6 +1,6 @@
 # WordLaga
 
-Educational game for kids to help learn spelling words. Aim a spaceship and hit the letters of each word in order. Clear a stage to see the definition and hear it read aloud when an English system voice is available.
+Educational game for kids to help learn spelling words. Aim a spaceship and hit the letters of each word in order. Clear a stage to see the definition and hear it read aloud.
 
 ## Play locally
 
@@ -12,7 +12,7 @@ Use **Replay tutorial** on the main menu to practice again. The tutorial still o
 
 Each completed stage earns one point. A run ends when you lose all three health points on a stage or end the run. Each mode saves its own best score locally.
 
-Use **Music** and **Effects** on the menu or pause screen to control them separately. Spoken words and definitions use the system voice, and music gets quieter while the voice speaks.
+Use **Music** and **Effects** on the menu or pause screen to control them separately. Word and definition narration plays offline. Music gets quieter during narration.
 
 ## Development progression
 
@@ -29,6 +29,7 @@ Use **Music** and **Effects** on the menu or pause screen to control them separa
 | Tutorial and music polish | Labeled first-run practice as a tutorial, simplified its completion button to **Start**, and replaced the soundtrack with a faster 90s-inspired sci-fi arcade loop. |
 | Tutorial replay and player fire | Added a tutorial replay button to the main menu and a distinct sound for player shots. |
 | Narration and tutorial polish | Prefer higher-quality installed English voices when available and slow down word and definition narration. The tutorial completion screen offers **Start**. |
+| Offline neural narration | Replaced device speech with 200 Kokoro-generated clips covering all 100 words and definitions. The game plays the same narration on every device. |
 
 The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
 
@@ -47,3 +48,5 @@ The current playtest focuses on Challenger difficulty. Vocabulary expansion will
 - [ ] Ship for iPhone and/or Android
 
 See [WordNet attribution](WORDNET-ATTRIBUTION.txt) for dictionary sources and licensing.
+
+Narration is generated with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) and the Heart voice. For new vocabulary, run `tools/generate_narration.mjs` with Node.js, `kokoro-js@1.2.1`, a local [Kokoro ONNX model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), and a scratch output and cache directory. The script prints its arguments when run without them. Copy the generated index and WAV packs into `audio/narration/` before opening Godot.

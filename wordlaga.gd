@@ -29,10 +29,7 @@ const SWAP_DURATION := 0.60
 const MUSIC_TRACK := preload("res://audio/orbit_loop.wav")
 const MUSIC_LEVEL := -15.0
 const DUCKED_MUSIC_LEVEL := -32.0
-const CLEAR_ENGLISH_VOICES := ["ava", "samantha", "zoe", "allison", "tom", "daniel", "karen"]
-const NOVELTY_VOICES := ["albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos",
-	"fred", "good news", "jester", "junior", "kathy", "organ", "superstar",
-	"trinoids", "whisper", "wobble", "zarvox"]
+const NarrationIndex := preload("res://audio/narration/narration_index.gd")
 
 enum Screen { HOME, PLAY, PAUSED, WON, RUN_OVER }
 enum Mode { LEARNING, CHALLENGER }
@@ -74,8 +71,10 @@ var sparks: Array[Dictionary] = []
 var music_on := true
 var effects_on := true
 var audio_in_background := false
-var speech_grace := 0.0
 var music: AudioStreamPlayer
+var narration: AudioStreamPlayer
+var narration_pack: AudioStreamWAV
+var narration_pack_index := -1
 var feedback: AudioStreamPlayer
 var player_fire_player: AudioStreamPlayer
 var enemy_fire_player: AudioStreamPlayer
@@ -114,6 +113,7 @@ func _ready() -> void:
 	loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
 	music.stream = loop
 	update_music_playback()
+	narration = add_audio_player(0.0)
 	feedback = add_audio_player(-5.0)
 	player_fire_player = add_audio_player(-10.0)
 	enemy_fire_player = add_audio_player(-13.0)
@@ -250,6 +250,8 @@ func end_run() -> void:
 
 func show_screen(value: Screen) -> void:
 	screen = value
+	if narration and (screen == Screen.HOME or screen == Screen.RUN_OVER):
+		narration.stop()
 	finger = -1
 	mouse_dragging = false
 	aim_x = ship_x
@@ -318,7 +320,7 @@ func toggle_effects() -> void:
 func add_hear_button(rect: Rect2, include_definition := false) -> void:
 	var button := add_button("Hear meaning" if include_definition else "Hear word", rect,
 		speak_definition if include_definition else speak_word)
-	var available := not english_voice().is_empty()
+	var available := NarrationIndex.CLIPS.has(current_word())
 	button.disabled = not available
 	if not available:
 		button.text = "No voice"
@@ -366,54 +368,42 @@ func box(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-func english_voice() -> String:
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		return ""
-	return preferred_english_voice(DisplayServer.tts_get_voices())
-
-
-func preferred_english_voice(voices: Array[Dictionary]) -> String:
-	var best_id := ""
-	var best_rank := -1
-	for voice in voices:
-		var language := String(voice.get("language", "")).to_lower().replace("_", "-")
-		var id := String(voice.get("id", ""))
-		if id.is_empty() or (language != "en" and not language.begins_with("en-")):
-			continue
-		var voice_name := String(voice.get("name", "")).to_lower()
-		var base_name := voice_name.get_slice(" (", 0)
-		var description := (voice_name + " " + id).to_lower()
-		if base_name in NOVELTY_VOICES or description.contains("novelty") or description.contains("-network"):
-			continue
-		var rank := 0
-		if description.contains("premium") or description.contains("neural"):
-			rank += 40
-		elif description.contains("enhanced") or description.contains("natural"):
-			rank += 30
-		if base_name in CLEAR_ENGLISH_VOICES or description.ends_with("-local"):
-			rank += 8
-		if language == "en-us":
-			rank += 4
-		if rank > best_rank or (rank == best_rank and id < best_id):
-			best_id = id
-			best_rank = rank
-	return best_id
-
-
 func speak_word() -> void:
-	speak(current_word().capitalize() + ".", 0.82)
+	play_narration(false)
 
 
 func speak_definition() -> void:
-	speak("%s. %s" % [current_word().capitalize(), current_definition()], 0.88)
+	play_narration(true)
 
 
-func speak(text: String, rate: float) -> void:
-	var voice := english_voice()
-	if not voice.is_empty():
-		speech_grace = 0.5
-		music.volume_db = DUCKED_MUSIC_LEVEL
-		DisplayServer.tts_speak(text, voice, 85, 1.0, rate, 0, true)
+func play_narration(include_definition: bool) -> void:
+	var clip := narration_clip(current_word(), include_definition)
+	if not clip:
+		return
+	music.volume_db = DUCKED_MUSIC_LEVEL
+	narration.stream = clip
+	narration.play()
+	narration.stream_paused = audio_in_background
+
+
+func narration_clip(word: String, include_definition: bool) -> AudioStreamWAV:
+	var clips: Array = NarrationIndex.CLIPS.get(word, [])
+	if clips.is_empty():
+		return null
+	var segment: Vector3i = clips[1 if include_definition else 0]
+	if segment.x != narration_pack_index:
+		var path := "res://audio/narration/voices_%d.wav" % segment.x
+		narration_pack = load(path) as AudioStreamWAV
+		if not narration_pack:
+			narration_pack_index = -1
+			return null
+		narration_pack_index = segment.x
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = narration_pack.mix_rate
+	clip.format = narration_pack.format
+	clip.stereo = narration_pack.stereo
+	clip.data = narration_pack.data.slice(segment.y, segment.y + segment.z)
+	return clip
 
 
 func add_audio_player(level: float) -> AudioStreamPlayer:
@@ -433,9 +423,7 @@ func update_music_playback() -> void:
 
 
 func update_music_duck(delta: float) -> void:
-	speech_grace = maxf(speech_grace - delta, 0.0)
-	var speaking := DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) and DisplayServer.tts_is_speaking()
-	var level := DUCKED_MUSIC_LEVEL if speaking or speech_grace > 0 else MUSIC_LEVEL
+	var level := DUCKED_MUSIC_LEVEL if narration.playing else MUSIC_LEVEL
 	music.volume_db = move_toward(music.volume_db, level, 42.0 * delta)
 
 
@@ -530,11 +518,15 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		audio_in_background = true
 		update_music_playback()
+		if narration:
+			narration.stream_paused = true
 		if screen == Screen.PLAY:
 			show_screen(Screen.PAUSED)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		audio_in_background = false
 		update_music_playback()
+		if narration:
+			narration.stream_paused = false
 
 
 func _process(delta: float) -> void:
