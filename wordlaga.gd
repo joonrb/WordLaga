@@ -29,6 +29,10 @@ const SWAP_DURATION := 0.60
 const MUSIC_TRACK := preload("res://audio/orbit_loop.wav")
 const MUSIC_LEVEL := -15.0
 const DUCKED_MUSIC_LEVEL := -32.0
+const CLEAR_ENGLISH_VOICES := ["ava", "samantha", "zoe", "allison", "tom", "daniel", "karen"]
+const NOVELTY_VOICES := ["albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos",
+	"fred", "good news", "jester", "junior", "kathy", "organ", "superstar",
+	"trinoids", "whisper", "wobble", "zarvox"]
 
 enum Screen { HOME, PLAY, PAUSED, WON, RUN_OVER }
 enum Mode { LEARNING, CHALLENGER }
@@ -273,7 +277,6 @@ func show_screen(value: Screen) -> void:
 		Screen.WON:
 			if is_practice:
 				add_button("Start", Rect2(100, 549, 280, 62), finish_practice, true)
-				add_hear_button(Rect2(152, 627, 176, 49), true)
 			else:
 				add_button("Next stage", Rect2(100, 549, 280, 62), begin_round, true)
 				add_hear_button(Rect2(100, 627, 160, 49), true)
@@ -315,7 +318,7 @@ func toggle_effects() -> void:
 func add_hear_button(rect: Rect2, include_definition := false) -> void:
 	var button := add_button("Hear meaning" if include_definition else "Hear word", rect,
 		speak_definition if include_definition else speak_word)
-	var available := not english_voices().is_empty()
+	var available := not english_voice().is_empty()
 	button.disabled = not available
 	if not available:
 		button.text = "No voice"
@@ -363,26 +366,54 @@ func box(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-func english_voices() -> PackedStringArray:
+func english_voice() -> String:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		return PackedStringArray()
-	return DisplayServer.tts_get_voices_for_language("en")
+		return ""
+	return preferred_english_voice(DisplayServer.tts_get_voices())
+
+
+func preferred_english_voice(voices: Array[Dictionary]) -> String:
+	var best_id := ""
+	var best_rank := -1
+	for voice in voices:
+		var language := String(voice.get("language", "")).to_lower().replace("_", "-")
+		var id := String(voice.get("id", ""))
+		if id.is_empty() or (language != "en" and not language.begins_with("en-")):
+			continue
+		var voice_name := String(voice.get("name", "")).to_lower()
+		var base_name := voice_name.get_slice(" (", 0)
+		var description := (voice_name + " " + id).to_lower()
+		if base_name in NOVELTY_VOICES or description.contains("novelty") or description.contains("-network"):
+			continue
+		var rank := 0
+		if description.contains("premium") or description.contains("neural"):
+			rank += 40
+		elif description.contains("enhanced") or description.contains("natural"):
+			rank += 30
+		if base_name in CLEAR_ENGLISH_VOICES or description.ends_with("-local"):
+			rank += 8
+		if language == "en-us":
+			rank += 4
+		if rank > best_rank or (rank == best_rank and id < best_id):
+			best_id = id
+			best_rank = rank
+	return best_id
 
 
 func speak_word() -> void:
-	speak(current_word().capitalize())
+	speak(current_word().capitalize() + ".", 0.82)
 
 
 func speak_definition() -> void:
-	speak("%s. %s" % [current_word().capitalize(), current_definition()])
+	speak("%s. %s" % [current_word().capitalize(), current_definition()], 0.88)
 
 
-func speak(text: String) -> void:
-	var voices := english_voices()
-	if not voices.is_empty():
+func speak(text: String, rate: float) -> void:
+	var voice := english_voice()
+	if not voice.is_empty():
 		speech_grace = 0.5
 		music.volume_db = DUCKED_MUSIC_LEVEL
-		DisplayServer.tts_speak(text, voices[0], 85, 1.0, 0.9, 0, true)
+		DisplayServer.tts_speak(text, voice, 85, 1.0, rate, 0, true)
 
 
 func add_audio_player(level: float) -> AudioStreamPlayer:

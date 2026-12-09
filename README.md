@@ -28,6 +28,7 @@ Use **Music** and **Effects** on the menu or pause screen to control them separa
 | Music and sound effects | Added an original looping soundtrack, distinct cues for enemy volleys, swap warnings, and player damage, and separate saved audio controls. Music ducks during speech. |
 | Tutorial and music polish | Labeled first-run practice as a tutorial, simplified its completion button to **Start**, and replaced the soundtrack with a faster 90s-inspired sci-fi arcade loop. |
 | Tutorial replay and player fire | Added a tutorial replay button to the main menu and a distinct sound for player shots. |
+| Narration and tutorial polish | Prefer higher-quality installed English voices when available and slow down word and definition narration. The tutorial completion screen offers **Start**. |
 
 The current playtest focuses on Challenger difficulty. Vocabulary expansion will resume after gameplay tuning.
 
@@ -39,8 +40,8 @@ The current playtest focuses on Challenger difficulty. Vocabulary expansion will
 - [ ] Increase the word pool
 - [x] Add background music and sound effects for enemy fire, enemy position swaps, and player damage
   - [x] Add separate music and effects controls, and lower music during spoken definitions
-- [ ] Improve text-to-speech for words and definitions
-- [ ] Remove **Hear meaning** from the tutorial completion screen
+- [x] Improve text-to-speech for words and definitions
+- [x] Remove **Hear meaning** from the tutorial completion screen
 - [ ] Remove the debugging-only **Replay tutorial** button from the shipping version
 - [ ] Improve the visual style, including fonts, buttons, and game assets
 - [ ] Ship for iPhone and/or Android
